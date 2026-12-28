@@ -13,7 +13,7 @@ import { POSTERS, postersScript } from './posters.mjs';
 export const MANIFEST = {
   manifest_version: 3,
   name: 'Deep Dive',
-  version: '1.1.0',
+  version: '1.2.0',
   description: 'Swim a dreamy underwater world of kelp, shipwrecks and mantas, made of code. A calm still and clock on every new tab.',
   minimum_chrome_version: '116', // WebGPU (113) + runtime.getContexts (116)
   action: { default_title: 'Dive in' },

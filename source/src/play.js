@@ -12,13 +12,17 @@ const LMN = ['Stone whale fluke', 'Sunken ship', 'Hall of light', 'Sponge garden
 // when no news is on screen
 const news = []; let newsOn = false;
 function show(m) {
+  const quick = news.length > 1; // a queue: say each one faster
   toastEl.textContent = m;
-  return toastEl.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { duration: 4000 });
+  return toastEl.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { duration: quick ? 2200 : 4000 });
 }
-function toast(m, isNews) {
+// `tag`: a running count (lanterns); a newer one takes the place of the last, on screen or still waiting
+let tagOn = '';
+function toast(m, isNews, tag = '') {
   if (!isNews) { if (!newsOn) show(m); return; }
-  news.push(m); if (newsOn) return;
-  const next = () => { const n = news.shift(); newsOn = n !== undefined; if (newsOn) show(n).finished.then(next, next); };
+  if (tag) { if (newsOn && tagOn === tag) { toastEl.textContent = m; return; } const j = news.findIndex((n) => n[1] === tag); if (j >= 0) { news[j][0] = m; return; } }
+  news.push([m, tag]); if (newsOn) return;
+  const next = () => { const n = news.shift(); newsOn = n !== undefined; tagOn = n?.[1] ?? ''; if (newsOn) show(n[0]).finished.then(next, next); };
   next();
 }
 const bits = (b) => { let n = 0; for (let i = 0; i < 6; i++) n += b >> i & 1; return n; };
@@ -127,7 +131,7 @@ mmBase.width = mmBase.height = 512;
   }
   g.putImageData(im, 0, 0);
 }
-let mmLast = -1;
+let mmLast = '';
 function radar() {
   const show = !menu && CFG.map && !dead && !AMB; mm.hidden = mmd.hidden = !show; if (!show) return;
   const now = performance.now(), sonar = now < sonarUntil; MMR = sonar ? 900 : 300;
@@ -143,6 +147,14 @@ function radar() {
     const k = (now % 1000) / 1000; mx.strokeStyle = `rgba(127,243,255,${1 - k})`; mx.lineWidth = 3;
     mx.beginPath(); mx.arc(R, R, 8 + k * (R - 10), 0, TAU); mx.stroke();
   }
+  // the hamlet, lost things and whales (activities.js): house, square, long dot; off the map only if asked to stay on the rim
+  marks((x, z, col, shape, rim) => {
+    const dx = x - cx, dz = z - cz, l = hypot(dx, dz), k = l > MMR - 12 ? (rim ? (MMR - 12) / l : 0) : 1; if (!k) return;
+    const px = R + (dx * c - dz * sn) * s * k, py = R + (dx * sn + dz * c) * s * k; mx.fillStyle = col; mx.beginPath();
+    if (shape === 1) { mx.moveTo(px, py - 11); mx.lineTo(px + 11, py - 1); mx.lineTo(px + 7, py - 1); mx.lineTo(px + 7, py + 9); mx.lineTo(px - 7, py + 9); mx.lineTo(px - 7, py - 1); mx.lineTo(px - 11, py - 1); } else if (shape === 2) mx.rect(px - 5, py - 5, 10, 10); else mx.ellipse(px, py, 11, 5, 0, 0, TAU);
+    mx.fill();
+  });
+  const to = guide();
   let best = -1, bd = 1e18;
   const td = daily.done ? -1 : daily.i; // today's dive leads the way until it is done
   if (td >= 0) { const dx = WP[td * 5] - cx, dz = WP[td * 5 + 1] - cz; best = td; bd = dx * dx + dz * dz; }
@@ -156,20 +168,20 @@ function radar() {
       if (i === daily.i) { mx.fillStyle = '#7ff3ff'; mx.beginPath(); mx.moveTo(px, py - 13); mx.lineTo(px + 10, py); mx.lineTo(px, py + 13); mx.lineTo(px - 10, py); mx.closePath(); mx.fill(); }
     }
   }
-  if (best >= 0) { // the nearest one not found yet: an arrow on the rim when it is out of range
-    const dx = WP[best * 5] - cx, dz = WP[best * 5 + 1] - cz, ax = dx * c - dz * sn, az = dx * sn + dz * c, l = hypot(ax, az) || 1;
+  if (to || best >= 0) { // the nearest one not found yet: an arrow on the rim when it is out of range
+    const dx = (to ? to[0] : WP[best * 5]) - cx, dz = (to ? to[1] : WP[best * 5 + 1]) - cz, ax = dx * c - dz * sn, az = dx * sn + dz * c, l = hypot(ax, az) || 1;
     if (l > MMR) {
       const ux = ax / l, uz = az / l, px = R + ux * (R - 14), py = R + uz * (R - 14);
-      mx.fillStyle = best === td ? '#7ff3ff' : '#f0c060'; mx.beginPath(); mx.moveTo(px + ux * 12, py + uz * 12); mx.lineTo(px - uz * 9 - ux * 6, py + ux * 9 - uz * 6); mx.lineTo(px + uz * 9 - ux * 6, py - ux * 9 - uz * 6); mx.fill();
+      mx.fillStyle = to ? '#ffb057' : best === td ? '#7ff3ff' : '#f0c060'; mx.beginPath(); mx.moveTo(px + ux * 12, py + uz * 12); mx.lineTo(px - uz * 9 - ux * 6, py + ux * 9 - uz * 6); mx.lineTo(px + uz * 9 - ux * 6, py - ux * 9 - uz * 6); mx.fill();
     }
   }
   const nx = R + sn * (R - 16), ny = R - c * (R - 16); // north (-z)
   mx.fillStyle = '#e8fbff'; mx.font = '700 22px system-ui, sans-serif'; mx.textAlign = 'center'; mx.textBaseline = 'middle'; mx.fillText('N', nx, ny);
   mx.fillStyle = '#ffffff'; mx.strokeStyle = '#03131c'; mx.lineWidth = 3; // you, facing up
   mx.beginPath(); mx.moveTo(R, R - 14); mx.lineTo(R + 10, R + 11); mx.lineTo(R, R + 5); mx.lineTo(R - 10, R + 11); mx.closePath(); mx.stroke(); mx.fill();
-  const m = best < 0 ? -2 : round(sqrt(bd) / 10) * 10 + (best === td ? 0.5 : 0);
-  if (m !== mmLast) { mmLast = m; mmd.textContent = m === -2 ? 'All wonders found' : best === td ? `Today’s dive · ${floor(m)} m` : `Next wonder · ${m} m`; }
-  mmd.style.color = best >= 0 && best === td ? '#7ff3ff' : '';
+  const m = to ? `${to[2]} · ${round(hypot(to[0] - cx, to[1] - cz))} m` : best < 0 ? 'All wonders found' : `${best === td ? 'Today’s dive' : 'Next wonder'} · ${round(sqrt(bd) / 10) * 10} m`;
+  if (m !== mmLast) { mmLast = m; mmd.textContent = m; }
+  mmd.style.color = to ? '#ffb057' : best >= 0 && best === td ? '#7ff3ff' : '';
 }
 setInterval(radar, 100);
 drawFound();

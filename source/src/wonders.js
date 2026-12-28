@@ -74,7 +74,7 @@ function monSD(x, y, z, lim) {
 }
 // near a wonder's footprint: makeWorld keeps kelp, rocks and sponges off them
 // the six large wonders keep an open plaza; the landmarks stay tucked in among the kelp, so they take some finding
-const nearWonder = (x, z, pad) => { for (let i = 0; i < WP.length; i += 5) if (hypot(x - WP[i], z - WP[i + 1]) < WP[i + 2] + (i < NBIG * 5 ? pad : min(pad, 1.5))) return true; return false; };
+const nearWonder = (x, z, pad) => { for (let i = 0; i < WP.length; i += 5) if (hypot(x - WP[i], z - WP[i + 1]) < WP[i + 2] + (i < NBIG * 5 ? pad : min(pad, 1.5))) return true; return nearHamlet(x, z, pad); };
 const wRad = (row, i) => (i < NBIG ? row[9] : row[6]);
 // stone code for the masonry shader: main + 16 accent A + 256 accent B, as a seed in [0, 1)
 const stoneSeed = (p) => (p[0] + 16 * (p[1] || 0) + 256 * (p[2] || 0)) / 4096;
