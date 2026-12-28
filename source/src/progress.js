@@ -6,7 +6,8 @@
 // written for the extension's new tab, which shows today's dive and the streak without building the world.
 const TODAY = dayKey(new Date());
 const readJ = (k, d) => { try { return JSON.parse(localStorage[k] || 'null') ?? d; } catch { return d; } };
-const LIGHTS = ['Natural light', 'Golden hour', 'Moonlight', 'Tropical blue'], LIGHT_BY = [null, 'Golden hour', 'Moonlight', 'Tropical blue'];
+const LIGHTS = ['Natural light', 'Golden hour', 'Moonlight', 'Tropical blue', 'Sundown'], LIGHT_BY = [null, 'Golden hour', 'Moonlight', 'Tropical blue', null];
+const LIGHT_ORDER = [0, 4, 1, 2, 3]; // natural light and sundown are there from the first dive
 const has = (name) => { const u = UNLOCKS.find((x) => x[0] === name); return unlocked(u, nSeen(), found(), WONDERS.length); };
 const okStreak = (s) => s && typeof s.last === 'string' && Number.isInteger(s.n) && s.n >= 0 ? s : { last: '', n: 0, best: 0 };
 let streak = okStreak(readJ('abyssalStreak', null));
@@ -20,7 +21,7 @@ function saveDaily() {
 // what the unlocks switch on: the companion, and a light that is no longer earned falls back to natural
 function apply() {
   BUDDY = has('Turtle companion') ? 1 : 0;
-  if (LIGHT && !has(LIGHT_BY[LIGHT])) LIGHT = 0;
+  if (LIGHT_BY[LIGHT] && !has(LIGHT_BY[LIGHT])) LIGHT = 0;
 }
 // after every find: announce what it unlocked (once, ever), then refresh what depends on it
 function progressed() {
@@ -34,9 +35,9 @@ function progressed() {
 }
 // G: the next light you have earned
 function cycleLight() {
-  const own = [0, 1, 2, 3].filter((k) => !k || has(LIGHT_BY[k]));
-  if (own.length < 2) { toast(`Find ${max(0, 5 - nSeen())} more sunken wonders to unlock Golden hour`); return; }
-  LIGHT = own[(own.indexOf(LIGHT) + 1) % own.length]; keep('abyssalLight', LIGHT); toast(LIGHTS[LIGHT]);
+  const own = LIGHT_ORDER.filter((k) => !LIGHT_BY[k] || has(LIGHT_BY[k]));
+  LIGHT = own[(own.indexOf(LIGHT) + 1) % own.length]; keep('abyssalLight', LIGHT);
+  toast(LIGHTS[LIGHT] + (own.length < 3 ? ` · find ${max(0, 5 - nSeen())} more wonders for Golden hour` : ''));
 }
 // P: the radar shows three times as far for 10 s (once it has run out)
 function ping() {
@@ -94,7 +95,12 @@ addEventListener('keydown', (e) => { if (e.code === 'Escape' && !$('lg').hidden)
 // (reports/balance-check-progression-2026-11-17.md): 20 s into a first dive with nothing found, say once which way to go
 let hintAt = 0;
 function firstHint() {
-  if (menu || tour || AMB || nSeen() || readJ('abyssalHint', 0) === 1) { hintAt = 0; return; }
+  // before that, the hamlet: it is close, and the first thing to do
+  if (!menu && !tour && !AMB && guide() && hamDist() > 45 && readJ('abyssalHamletHint', 0) !== 1) {
+    if (!hintAt) hintAt = performance.now(); else if (performance.now() - hintAt > 4e3) { hintAt = 0; keep('abyssalHamletHint', 1); toast(`Somebody’s lanterns have gone out, ${round(hamDist() / 10) * 10} m away · follow the amber arrow on the map`, 1); }
+    return;
+  }
+  if (menu || tour || AMB || guide() || nSeen() || readJ('abyssalHint', 0) === 1) { hintAt = 0; return; }
   if (!hintAt) { hintAt = performance.now(); return; }
   if (performance.now() - hintAt < 20e3) return;
   let d = 1e9; for (let i = 0; i < WONDERS.length; i++) d = min(d, hypot(WP[i * 5] - F[CX], WP[i * 5 + 1] - F[CZ]) - WP[i * 5 + 2]);
@@ -108,7 +114,7 @@ setInterval(firstHint, 1000);
 // unlocks earned before this version are taken as already announced; the dive log lists them
 for (const u of UNLOCKS) if (unlocked(u, nSeen(), found(), WONDERS.length)) announced.add(u[0]);
 keep('abyssalUnlocked', JSON.stringify([...announced]));
-{ const l = readJ('abyssalLight', 0); LIGHT = Number.isInteger(l) && l >= 0 && l <= 3 ? l : 0; }
+{ const l = readJ('abyssalLight', 0); LIGHT = Number.isInteger(l) && l >= 0 && l <= 4 ? l : 0; }
 keep('abyssalNames', JSON.stringify(WONDERS.map((x) => x[0])));
 apply(); saveDaily(); drawDaily();
 // the new-tab scene: no menu, the tour round and round; tells the new tab when the first frames are up

@@ -167,7 +167,7 @@ function makeWorld(D, T, flyPts, POSES, ohAt) {
   };
   const solids = []; // per mesh id: arrays of 12 floats (set pieces and wonders: a few thousand)
   const props = Array.from({ length: 8 }, () => bin(12, 12)); // sponges, coral, tubes; starfish, urchins
-  const PI6 = CM() + 6, propOf = (mesh) => (mesh > 3 && mesh < 10 ? mesh - 4 : mesh >= PI6 ? 6 + mesh - PI6 : -1);
+  const PI6 = CM() + 6, propOf = (mesh) => (mesh > 3 && mesh < 10 ? mesh - 4 : mesh >= PI6 && mesh < PI6 + 2 ? 6 + mesh - PI6 : -1);
   const solid = (mesh, x, y, z, sc, q, mat, seed, ts = 1, bob = 0) => {
     const pi = propOf(mesh);
     if (pi >= 0) put12(props[pi], cellOf(x, z), x, y, z, sc, q[0], q[1], q[2], q[3], mat, seed, ts, bob);
@@ -212,6 +212,11 @@ function makeWorld(D, T, flyPts, POSES, ohAt) {
   const floorsAtW = (x, z) => { if (inHub(x, z)) return floorsAt(x, z); const y = ohAt(x, z); fl.length = 0; fl.push(y, -y); return fl; };
   // --- sunken wonders (wonders.js) first, so the kelp, rocks and sponges below keep off them
   const plaques = placeWonders(floorsAtW, (x, y, z) => (inHub(x, z) ? Dw(x, y, z) < 0 : y > ohAt(x, z)), solid, flyPts);
+  // the hamlet (hamlet.js), on ground read between the grid's columns so nothing steps
+  const lowest = (x, z) => { const f = floorsAt(x, z); return f.length ? f[f.length - 2] : -45; };
+  const highest = (x, z) => { const f = floorsAt(x, z); return f.length ? f[0] : -45; };
+  const between = (h) => (x, z) => { const u = (x - OX) / VS, v = (z - OZ) / VS, i = floor(u), j = floor(v), X = OX + i * VS, Z = OZ + j * VS; return mix(mix(h(X, Z), h(X + VS, Z), u - i), mix(h(X, Z + VS), h(X + VS, Z + VS), u - i), v - j); };
+  placeHamlet(between(highest), (x, y, z) => Dw(x, y, z) > -0.15, solid);
   // --- kelp columns
   const column = (x, y, z, H, kind, dens = 1) => {
     const strands = 2 + (rnd() < 0.6) + (rnd() < 0.3), ph = rnd() * TAU, tw = rr(0.1, 0.28), sr = rr(0.2, 0.55), sc = rr(0.75, 1.25);
@@ -276,6 +281,7 @@ function makeWorld(D, T, flyPts, POSES, ohAt) {
       leaf(big, x + cos(a) * r, y - 0.15, z + sin(a) * r, L, a, rr(0.05, tmax), rr(wmin, wmax), sway, type, rnd(), rnd(), rr(0.3, 0.8));
     }
   };
+  growHamlet(between(lowest), leaf, big, small);
   const HOT = [[0, 5, 30], [42, 30, 24], [6, 82, 34], [-58, 10, 24], [4, -88, 30], [-36, 44, 18], [-46, -60, 20]];
   const hot = (x, z) => { let h = 0.4; for (const p of HOT) h = max(h, sstep(p[2], p[2] * 0.4, hypot(x - p[0], z - p[1]))); return h; };
   rseed(3);
@@ -395,8 +401,9 @@ function makeWorld(D, T, flyPts, POSES, ohAt) {
   // --- outside the hub: open sandy plains with kelp groves, rocks and the odd mesa; each region of sunken wonders
   // sits in a forest of kelp with sponges, coral, fish and vents. Sparser than the hub: there is far more of it.
   const slopeO = (x, z) => hypot(ohAt(x + 1, z) - ohAt(x - 1, z), ohAt(x, z + 1) - ohAt(x, z - 1)) / 2;
-  const nearRegion = (x, z) => { let d = 1e9; for (const r of REGC) d = min(d, hypot(x - r[0], z - r[1])); return d; };
   const outer = (x, z) => !inHub(x, z) && hypot(x, z) < WORLD - 90;
+  placeFinds((x, z) => { const f = floorsAtW(x, z), y = f[f.length - 2]; if (!f.length || f.length !== 2 || y > -18 || nearWonder(x, z, 1.5) || (!inHub(x, z) && !outer(x, z))) return null; return [y, inHub(x, z) ? grad(x, y, z)[1] : 1 / hypot(1, slopeO(x, z))]; });
+  const nearRegion = (x, z) => { let d = 1e9; for (const r of REGC) d = min(d, hypot(x - r[0], z - r[1])); return d; };
   const OSCH = [], OMANTA = [], OVENTS = [], PSCH = [];
   rseed(21);
   // kelp in dense groves: six in each region, thirty more out on the plains, open sand between
@@ -562,6 +569,7 @@ function makeWorld(D, T, flyPts, POSES, ohAt) {
   const sol = { data: [], ranges: [] }; let si = 0;
   // ranges: first instance, count, mesh id (set pieces 0-11 and the wonders)
   for (let m = 0; m < WM + 10 + WONDERS.length - NBIG; m = m === 11 ? WM : m + 1) { const a = solids[m] || []; sol.ranges.push([si, a.length / 12, m]); si += a.length / 12; for (let i = 0; i < a.length; i++) sol.data.push(a[i]); }
+  sol.ranges.push([si, 1, HMESH()]); sol.data.push(...solids[HMESH()]);
   // sparkles (8 floats each), sorted by culling cell
   // sparkles (8 floats) and rocks/props (12 floats): copied in cell order, with each cell's height range ± pad
   const packF = (L, pad) => {
@@ -592,7 +600,9 @@ function meshChunk(sd, sub = 2, det = sub > 2) {
   rseed(100 + sd);
   const pl = []; for (let i = 0; i < 4; i++) { const q = qRand(); pl.push([q[0], q[1], q[2], rr(0.8, 0.98)]); const l = hypot(q[0], q[1], q[2]) || 1; pl[i][0] /= l; pl[i][1] /= l; pl[i][2] /= l; }
   return icosphere(sub, (x, y, z) => {
-    let r = 1 + (fbm(x * 1.6 + sd, y * 1.6, z * 1.6, 2) - 0.5) * 0.9 + (det ? (fbm(x * 4 + sd, y * 4, z * 4, 2) - 0.5) * 0.25 : 0);
+    let r = 1 + (fbm(x * 1.6 + sd, y * 1.6, z * 1.6, 2) - 0.5) * 0.9;
+    // displacement: ridges and cracks, then beds of harder and softer stone standing out and worn back
+    if (det) r += (0.5 - abs(vnoise(x * 2.6 + sd, y * 2.6, z * 2.6) * 2 - 1)) * 0.16 + (fbm(x * 5 + sd, y * 5, z * 5, 2) - 0.5) * 0.3 + (sstep(0.25, 0.5, abs(fract(y * 2.4 + fbm(x * 1.5, sd, z * 1.5, 2) * 1.6) - 0.5)) - 0.5) * 0.09;
     let px = x * r, py = y * r * 0.8, pz = z * r;
     for (const p of pl) { const d = px * p[0] + py * p[1] + pz * p[2] - p[3]; if (d > 0) { px -= p[0] * d; py -= p[1] * d; pz -= p[2] * d; } }
     return [px, py, pz];

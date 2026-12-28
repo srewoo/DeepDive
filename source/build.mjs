@@ -13,7 +13,7 @@ import { MANIFEST, writeExtension, zipExtension } from './extension.mjs';
 import { postersScript } from './posters.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const FILES = ['quality.js', 'daily.js', 'math.js', 'shaders.js', 'world.js', 'wonders.js', 'landmarks.js', 'creatures.js', 'controls.js', 'main.js', 'play.js', 'audio.js', 'progress.js']; // concatenation order matters
+const FILES = ['quality.js', 'daily.js', 'deeds.js', 'math.js', 'shaders.js', 'effects.js', 'world.js', 'wonders.js', 'landmarks.js', 'hamlet.js', 'finds.js', 'creatures.js', 'controls.js', 'main.js', 'play.js', 'audio.js', 'progress.js', 'activities.js']; // concatenation order matters
 const dev = process.argv.includes('--dev'), readable = dev || process.argv.includes('--readable');
 const ext = process.argv.includes('--extension');
 const out = dev ? 'dev.html' : 'index.html';

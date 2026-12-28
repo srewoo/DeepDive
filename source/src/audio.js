@@ -42,6 +42,9 @@ function mkSound(ac) {
   const NOTES = [0, 2, 5, 7, 9, 12, 14, 17, 19]; // D major pentatonic, in semitones above A4
   // a found landmark (play.js): three rising chime notes
   ding = () => { let t = ac.currentTime + 0.05; for (const n of [5, 9, 14]) { const f = 440 * pow(2, n / 12); play(chime, t, f, f, 4, 0.06, 0.02); t += 0.14; } };
+  // a camera's shutter; a whale answering
+  shutter = () => { const t = ac.currentTime + 0.01; play(bub, t, 2600, 700, 0.05, 0.12, 0.003); play(bub, t + 0.09, 1900, 500, 0.06, 0.1, 0.003); };
+  sing = () => { let t = ac.currentTime + 0.1; for (const [a, b, d] of [[180, 320, 2.4], [300, 210, 2], [240, 420, 2.8]]) { play(whale, t, a, b, d, 0.13, d * 0.35); t += d * 0.8; } };
   let lt = ac.currentTime, tB = lt + 1.5, tC = lt + 5, tW = lt + 12, lx = F[CX], ly = F[CY], lz = F[CZ];
   out.gain.setTargetAtTime(VOL, lt, 1);
   return () => {

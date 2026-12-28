@@ -13,9 +13,9 @@ const PRESETS = [
   [...MOVE, ['ArrowLeft'], ['ArrowRight'], ['ArrowUp'], ['ArrowDown']],
 ];
 // keys that keep their own job (menu, stats, mute, viewpoints) or belong to the browser
-const KEYOK = /^[A-Za-z0-9]{2,24}$/, RESERVED = /^(Escape|Key[HMNGP]|Digit[1-6]|F\d+|Tab|Meta\w*|OS\w*|ContextMenu)$/;
+const KEYOK = /^[A-Za-z0-9]{2,24}$/, RESERVED = /^(Escape|Key[FHMNGP]|Digit[1-7]|F\d+|Tab|Meta\w*|OS\w*|ContextMenu)$/;
 const KS = new Uint8Array(NA);
-let BIND = Object.create(null), CFG, TANH = 0.6, LOOK = 0.0022, INVY = 1, CRUISE = 1, tour = false, ding = () => {};
+let BIND = Object.create(null), CFG, TANH = 0.6, LOOK = 0.0022, INVY = 1, CRUISE = 1, tour = false, ding = () => {}, shutter = () => {}, sing = () => {};
 // unlocked by exploring (progress.js), read by render(): LIGHT 0 natural, 1 golden hour, 2 moonlight, 3 tropical blue; BUDDY the turtle
 let LIGHT = 0, BUDDY = 0;
 

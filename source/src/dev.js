@@ -1,9 +1,9 @@
 // ============================================================================
 // development tools: only in dev.html (npm run build:dev), never in index.html
 // ============================================================================
-//   F    fly the camera along the scripted path (FLY in main.js), one minute through the whole world
+//   T    fly the camera along the scripted path (FLY in main.js), one minute through the whole world
 //   B    the same flight as a benchmark: the resolution stays fixed, every frame is timed, the result is shown at the end
-//   F, B or 1-6 during a flight stop it
+//   T, B or 1-7 during a flight stop it
 {
   const LOGN = 1 << 16, logFrame = new Float32Array(LOGN), logGpu = new Float32Array(LOGN);
   let flying = false, bench = false, last = 0, nFrame = 0, nGpu = 0, wonderAt = 0, regionAt = 0;
@@ -27,7 +27,7 @@
   };
   addEventListener('keydown', (e) => {
     if (menu || e.repeat) return;
-    if (e.code === 'KeyF' || e.code === 'KeyB') {
+    if (e.code === 'KeyT' || e.code === 'KeyB') {
       if (flying) stop();
       else {
         flying = true; bench = e.code === 'KeyB'; F[FLT] = 0; last = F[LAST]; nFrame = nGpu = 0;
@@ -39,7 +39,7 @@
       lookAt(x + sin(f) * r, y + 8, z + cos(f) * r, x, y + 5, z);
     } else if (e.code === 'KeyJ') { // jump to the middle of the next region
       stop(); const c = REGC[regionAt++ % REGC.length], y = ohAt(c[0], c[1]) + 10; lookAt(c[0] * 0.8, y + 4, c[1] * 0.8, c[0], y, c[1]);
-    } else if (/Digit[1-6]/.test(e.code)) stop();
+    } else if (/Digit[1-7]/.test(e.code)) stop();
   });
 }
 // camera and placement helpers for checking the world from the console (dev.html only)
@@ -68,3 +68,9 @@ window.__shot = (i, turn = 0.5, dist = 14, up = 2, look = 8, side = 0.3) => {
   lookAt(cx, cy, cz, x + cos(f) * side * d, y + look, z - sin(f) * side * d);
   return WONDERS[i][0];
 };
+// the light by number (0 natural .. 4 sundown), at once; the hamlet's local frame
+window.__light = (k) => { LIGHT = k; DUSK = k === 4 ? 1 : k === 2 ? 0.55 : 0; };
+window.__ham = (a, y, b, ta, ty, tb) => { stop(); lookAt(hx(a, b), y, hz(a, b), hx(ta, tb), ty, hz(ta, tb)); };
+window.__stats = () => ({ gpu: +F[GPU].toFixed(2), size: `${W}x${H}`, tris: Wd.solids.ranges.length, course: HAM.course.length, houses: HAM.houses.map((h) => h[6].toFixed(1)), lamps: HAM.lamps.length });
+window.__deeds = () => ({ lamps: HAM.lamps.slice(3), finds: FIND.at, gone: Array.from(FIND.gone), lanterns, album: Object.fromEntries(Object.entries(album).map(([k, v]) => [k, [v.s, v.img.length]])), whale: [...WHALE, whaleD, whaleT], whaleFriend, light: LIGHT });
+window.__best = (k) => { const n = k === 6 ? Wd.mantas.length / 8 : Wd.cre.ranges[k][1]; for (let i = 0; i < n; i++) { if (k === 6) mantaAt(i * 8); else creAt((Wd.cre.ranges[k][0] + i) * 12); const p = [...AP], s = ANIMALS[k][2] * (k === 6 ? Wd.mantas[i * 8 + 6] : Wd.cre.data[(Wd.cre.ranges[k][0] + i) * 12 + 3]) * 1.7; for (const [ux, uz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = p[0] + ux * s, y = min(p[1] + s * 0.2, -2), z = p[2] + uz * s; if (inRock(x, y, z)) continue; stop(); lookAt(x, y, z, ...p); render(); if (frameAnimals() === k) return SHOT.s; } } return 0; };
